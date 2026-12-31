@@ -1,0 +1,46 @@
+name: Build Certify
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v4
+
+      - name: Restore dependencies
+        run: nuget restore .\Certify.sln -PackagesDirectory .\packages
+
+      - name: Build Release
+        run: msbuild .\Certify.sln /m /p:Configuration=Release '/p:Platform=Any CPU' /verbosity:minimal
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = ".\Certify\bin\Release\Certify.exe"
+          if (!(Test-Path $exe)) {
+              throw "Certify.exe was not generated"
+          }
+          Get-Item $exe | Format-List FullName, Length
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Certify-Release
+          path: Certify\bin\Release\
+          if-no-files-found: error
+          retention-days: 7
